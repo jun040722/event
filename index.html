@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>너에게 보내는 데이트 신청 💌</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; overflow-x: hidden;
+    background: linear-gradient(160deg, #ffe3ec, #fff4e6);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: #4a2c36; word-break: keep-all;
+  }
+  .card {
+    width: 100%; max-width: 420px; padding: 36px 26px; text-align: center;
+    background: #fff; border-radius: 28px;
+    box-shadow: 0 18px 50px rgba(214, 71, 112, .18);
+  }
+  .step { display: none; }
+  .step.active { display: block; animation: pop .45s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px); } }
+  .emoji { font-size: 62px; margin-bottom: 14px; }
+  h1 { font-size: 23px; line-height: 1.45; margin-bottom: 10px; }
+  p { color: #8a6a74; line-height: 1.6; margin-bottom: 20px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; min-height: 52px; }
+  button {
+    border: 0; border-radius: 999px; padding: 14px 30px;
+    font: inherit; font-weight: 700; cursor: pointer;
+    background: #f1e8eb; color: #6d4f59;
+  }
+  .primary { background: #ff5c8a; color: #fff; }
+  #no { transition: left .18s ease, top .18s ease; white-space: nowrap; touch-action: none; }
+  #no.running { position: fixed; z-index: 10; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .chips button { padding: 8px 14px; font-size: 14px; font-weight: 500; background: #fff0f4; }
+  textarea, input {
+    width: 100%; padding: 14px; margin-bottom: 14px;
+    border: 2px solid #ffd3df; border-radius: 16px;
+    font: inherit; font-size: 16px; color: inherit; outline: none;
+  }
+  textarea { height: 96px; resize: none; }
+  textarea:focus, input:focus { border-color: #ff5c8a; }
+  .error { min-height: 20px; margin-bottom: 8px; font-size: 14px; color: #e0366a; }
+  dl { text-align: left; background: #fff6f8; border-radius: 18px; padding: 18px; margin-bottom: 18px; }
+  dt { font-size: 13px; color: #c26880; }
+  dd { margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  dd:last-child { margin-bottom: 0; }
+  .heart { position: fixed; bottom: -40px; pointer-events: none; animation: rise linear forwards; }
+  @keyframes rise { to { transform: translateY(-115vh) rotate(30deg); opacity: 0; } }
+
+  /* ── 반응형 ── */
+  .card { margin: auto; }
+  h1 { font-size: clamp(20px, 5.8vw, 24px); }
+  .emoji { font-size: clamp(48px, 16vw, 64px); }
+  .step > .primary { min-width: 160px; }
+
+  /* 작은 휴대폰 */
+  @media (max-width: 360px) {
+    body { padding: 12px; }
+    .card { padding: 28px 16px; border-radius: 22px; }
+    button { padding: 12px 22px; }
+  }
+
+  /* 태블릿·PC */
+  @media (min-width: 768px) and (min-height: 600px) {
+    .card { max-width: 560px; padding: 52px 48px; }
+    h1 { font-size: 30px; }
+    p, button, textarea { font-size: 18px; }
+    .emoji { font-size: 80px; }
+    .chips button { font-size: 16px; }
+    .buttons { min-height: 58px; }
+    textarea { height: 120px; }
+  }
+
+  /* 가로로 눕힌 휴대폰 */
+  @media (max-height: 500px) {
+    body { padding: 10px; }
+    .card { padding: 18px 24px; }
+    .emoji { font-size: 34px; margin-bottom: 4px; }
+    h1 { font-size: 19px; margin-bottom: 6px; }
+    p, .chips { margin-bottom: 10px; }
+    textarea { height: 60px; padding: 10px; margin-bottom: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<main class="card" id="card">
+  <section class="step active" id="ask">
+    <div class="emoji">💌</div>
+    <h1>데이트를 수락하시겠습니까?</h1>
+    <p>신중하게 선택해 주세요 :)</p>
+    <div class="buttons">
+      <button class="primary" id="yes">수락</button>
+      <button id="no" tabindex="-1">거절</button>
+    </div>
+  </section>
+  <!-- 질문 화면과 마지막 화면은 아래 스크립트가 만듭니다 -->
+</main>
+
+<script>
+// ✏️ 여기만 고치면 질문과 문구를 바꿀 수 있어요
+const QUESTIONS = [
+  { emoji: "🎡", title: "어떤 데이트를 하고 싶나요?", label: "하고 싶은 데이트",
+    chips: ["영화 보기", "놀이공원", "드라이브", "전시회", "집 데이트"] },
+  { emoji: "🍝", title: "어떤 음식을 먹고 싶나요?", label: "먹고 싶은 음식",
+    chips: ["파스타", "고기", "초밥", "떡볶이", "디저트"] },
+  { emoji: "🥰", title: "마지막으로 하고 싶은 말이 있나요?", label: "하고 싶은 말",
+    chips: ["너무 기대돼!", "그날 보자!", "맛있는 거 먹자"], optional: true }
+];
+const FINAL_TITLE = "데이트 약속 완료! 💕";
+const FINAL_MESSAGE = "수락해줘서 고마워. 그날 즐거운 하루가 되게 잘 준비해 볼게.";
+
+const card = document.getElementById("card");
+const yes = document.getElementById("yes");
+const no = document.getElementById("no");
+const answers = [];
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function show(section) {
+  document.querySelector(".step.active").classList.remove("active");
+  section.classList.add("active");
+}
+
+/* ── 도망가는 거절 버튼 ── */
+function runAway(event) {
+  if (event) event.preventDefault();
+  const w = no.offsetWidth, h = no.offsetHeight;
+  if (!no.classList.contains("running")) {
+    const r = no.getBoundingClientRect();
+    // 원래 자리를 비워두지 않으면 수락 버튼이 밀려 움직여요
+    no.after(el("span", { id: "ghost", style: `width:${w}px` }));
+    no.style.left = r.left + "px";
+    no.style.top = r.top + "px";
+    document.body.append(no);
+    no.classList.add("running");
+    no.offsetWidth; // 첫 이동도 부드럽게
+  }
+  const safe = yes.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const px = event?.clientX ?? vw / 2, py = event?.clientY ?? vh / 2;
+  let x, y;
+  for (let i = 0; i < 50; i++) {
+    x = 12 + Math.random() * Math.max(0, vw - w - 24);
+    y = 12 + Math.random() * Math.max(0, vh - h - 24);
+    const onYes = x < safe.right + 20 && x + w > safe.left - 20 &&
+                  y < safe.bottom + 20 && y + h > safe.top - 20;
+    const nearPointer = Math.hypot(x + w / 2 - px, y + h / 2 - py) < 120;
+    if (!onYes && !nearPointer) break;
+  }
+  no.style.left = x + "px";
+  no.style.top = y + "px";
+}
+["pointerenter", "pointerdown", "click"].forEach(type => no.addEventListener(type, runAway));
+window.addEventListener("resize", () => { if (no.classList.contains("running")) runAway(); });
+
+/* ── 질문 화면 만들기 ── */
+const steps = QUESTIONS.map((q, i) => {
+  const field = el("textarea", { placeholder: "자유롭게 적어주세요", maxLength: 200 });
+  field.setAttribute("aria-label", q.title);
+
+  const chips = el("div", { className: "chips" }, ...(q.chips || []).map(text =>
+    el("button", { type: "button", textContent: text, onclick: () => {
+      field.value = field.value ? field.value + ", " + text : text;
+    } })));
+
+  const error = el("div", { className: "error" });
+  const next = el("button", { className: "primary",
+    textContent: i === QUESTIONS.length - 1 ? "보내기 💕" : "다음" });
+
+  next.onclick = () => {
+    const value = field.value.trim();
+    if (!value && !q.optional) {
+      error.textContent = "답을 알려줘야 넘어갈 수 있어요 🥺";
+      return;
+    }
+    error.textContent = "";
+    answers[i] = value;
+    i < steps.length - 1 ? show(steps[i + 1]) : finish();
+  };
+
+  const section = el("section", { className: "step" },
+    el("div", { className: "emoji", textContent: q.emoji }),
+    el("h1", { textContent: q.title }),
+    chips, field, error, next);
+  card.append(section);
+  return section;
+});
+
+yes.onclick = () => {
+  no.remove();
+  document.getElementById("ghost")?.remove();
+  hearts(12);
+  show(steps[0]);
+};
+
+/* ── 마지막 화면 ── */
+function finish() {
+  const list = el("dl");
+  const lines = [];
+  QUESTIONS.forEach((q, i) => {
+    if (!answers[i]) return;
+    list.append(el("dt", { textContent: q.label }), el("dd", { textContent: answers[i] }));
+    lines.push(`${q.label}: ${answers[i]}`);
+  });
+  const text = "💌 데이트 신청 수락!\n" + lines.join("\n");
+
+  const send = el("button", { className: "primary", textContent: "답장 보내기 📩" });
+  send.onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        send.textContent = "복사 완료! 카톡에 붙여넣어 주세요";
+      }
+    } catch (e) {
+      if (e.name !== "AbortError") send.textContent = "화면을 캡처해서 보내주세요 📸";
+    }
+  };
+
+  const section = el("section", { className: "step" },
+    el("div", { className: "emoji", textContent: "💖" }),
+    el("h1", { textContent: FINAL_TITLE }),
+    el("p", { textContent: FINAL_MESSAGE }),
+    list, send);
+  card.append(section);
+  show(section);
+  hearts(40);
+}
+
+function hearts(count) {
+  for (let i = 0; i < count; i++) {
+    const heart = el("div", { className: "heart", textContent: ["💖", "💕", "🌸"][i % 3] });
+    heart.style.left = Math.random() * 100 + "vw";
+    heart.style.fontSize = 16 + Math.random() * 22 + "px";
+    heart.style.animationDuration = 3 + Math.random() * 3 + "s";
+    heart.style.animationDelay = Math.random() + "s";
+    heart.onanimationend = () => heart.remove();
+    document.body.append(heart);
+  }
+}
+</script>
+</body>
+</html>
